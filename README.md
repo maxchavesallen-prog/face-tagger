@@ -11,6 +11,8 @@ Face detection and matching run on your CPU. No photo or face data leaves the co
 | Tool | What it does |
 | --- | --- |
 | `enroll_face(name, image_paths, face_index?)` | Save 3 to 5 reference photos of a person. Refuses photos that look like someone else or that are already saved. |
+| `identify_clipboard()` | Who's in the image on your clipboard. This is what Claude uses when you paste a photo into the chat. |
+| `identify_latest(folder?)` | Who's in the newest image in Downloads, Screenshots or Desktop (or a folder you name). |
 | `identify_faces(image_path)` | Every face in a photo, each marked `match`, `not_sure` (with a best guess), `unknown` or `too_small`. |
 | `scan_folder(folder, person?, recursive?)` | Tag a folder: which enrolled people appear in which photos. Up to 500 images per call. |
 | `list_people()` | Who is enrolled and how many reference faces each has. |
@@ -64,7 +66,12 @@ iPhone HEIC photos are supported. Make sure the files are actually downloaded, n
 
 ## Using it
 
-Claude can't hand an image you paste into the chat to a local tool. Give it **file paths** instead:
+**Paste a photo and ask.** Copy a photo (Ctrl+C, or right-click > Copy image), paste it into the chat and ask
+"who's in this?". Claude can't hand the pasted image itself to a local tool, so the tagger reads the same image
+from your clipboard. If you saved the photo instead (downloaded it, or took a screenshot), say "the photo I just saved"
+and it checks the newest image in Downloads, Screenshots and Desktop.
+
+File paths work too:
 
 - "Enroll Sam using `C:\Users\me\Pictures\sam1.jpg`, `sam2.jpg` and `sam3.jpg` in that folder."
 - "Who's in `C:\Users\me\Pictures\2026\beach.jpg`?"
@@ -96,7 +103,18 @@ Set these as `"env"` in the Claude config entry if you need to:
 | `FACETAGGER_MAYBE` | 0.30 | Below this a face is `unknown`. |
 | `FACETAGGER_MARGIN` | 0.08 | How far the best person must beat the runner-up. |
 | `FACETAGGER_MIN_FACE` | 40 | Smallest face, in pixels, that it will try to identify. |
+| `FACETAGGER_WATCH` | (none) | Extra folders for `identify_latest`, separated by `;`. |
 | `FACETAGGER_HOME` | `%LOCALAPPDATA%\FaceTagger` | Where the database and models live. |
+
+## Updating
+
+Run this from **Windows key + R**. It downloads the latest code over your install and keeps your Python environment and face data:
+
+```
+powershell -c "iwr https://github.com/maxchavesallen-prog/face-tagger/archive/refs/heads/main.zip -OutFile $env:TEMP\ft.zip; Expand-Archive $env:TEMP\ft.zip $env:TEMP\ft -Force; Copy-Item $env:TEMP\ft\face-tagger-main\* ~\face-tagger -Recurse -Force"
+```
+
+Then quit and reopen Claude Desktop.
 
 ## Design and roadmap
 
