@@ -59,6 +59,9 @@ class FaceStore:
         self.db.commit()
         self._invalidate()
 
+    def has_source(self, source: str) -> bool:
+        return self.db.execute("SELECT 1 FROM embeddings WHERE source = ? LIMIT 1", (source,)).fetchone() is not None
+
     def person_vectors(self, name: str) -> np.ndarray:
         rows = self.db.execute(
             "SELECT e.vec FROM embeddings e JOIN people p ON p.id = e.person_id WHERE p.name = ?",
