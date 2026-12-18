@@ -1,0 +1,19 @@
+{
+  "manifest_version": "0.3",
+  "name": "face-tagger",
+  "display_name": "Face Tagger",
+  "version": "0.2.0",
+  "description": "Recognise the people you've named in your own photos. Runs locally; needs the face-tagger folder installed in your home folder by install.ps1.",
+  "author": { "name": "face-tagger" },
+  "license": "MIT",
+  "server": {
+    "type": "python",
+    "entry_point": "server/launch.py",
+    "mcp_config": {
+      "command": "${HOME}/face-tagger/.venv/Scripts/python.exe",
+      "args": ["${__dirname}/server/launch.py"],
+      "env": {}
+    }
+  },
+  "compatibility": { "platforms": ["win32"] }
+}
