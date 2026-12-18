@@ -33,21 +33,27 @@ class Face:
         return min(self.box[2] - self.box[0], self.box[3] - self.box[1])
 
 
+def pil_to_bgr(im) -> np.ndarray:
+    """Convert a PIL image (from a file or the clipboard) to an OpenCV BGR array."""
+    from PIL import ImageOps
+    im = ImageOps.exif_transpose(im).convert("RGB")
+    return cv2.cvtColor(np.asarray(im), cv2.COLOR_RGB2BGR)
+
+
 def load_image(path: str | Path) -> np.ndarray:
     """Read an image as BGR, honouring EXIF rotation and non-ASCII Windows paths."""
     path = Path(path).expanduser()
     if not path.is_file():
         raise FileNotFoundError(f"No such file: {path}")
     try:
-        from PIL import Image, ImageOps
+        from PIL import Image
         try:
             import pillow_heif  # iPhone HEIC photos
             pillow_heif.register_heif_opener()
         except ImportError:
             pass
         with Image.open(path) as im:
-            im = ImageOps.exif_transpose(im).convert("RGB")
-            return cv2.cvtColor(np.asarray(im), cv2.COLOR_RGB2BGR)
+            return pil_to_bgr(im)
     except ImportError:
         pass
     data = np.fromfile(str(path), dtype=np.uint8)  # cv2.imread breaks on non-ASCII paths
@@ -158,6 +164,8 @@ class FaceEngine:
         return faces
 
     def analyze(self, path: str | Path) -> tuple[np.ndarray, list[Face]]:
-        img = load_image(path)
+        return self.analyze_array(load_image(path))
+
+    def analyze_array(self, img: np.ndarray) -> tuple[np.ndarray, list[Face]]:
         faces = self.detect(img)
         return img, self.embed(img, faces)

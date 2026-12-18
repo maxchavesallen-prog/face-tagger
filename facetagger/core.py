@@ -3,10 +3,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import time
+
 import numpy as np
 
 from . import config
-from .engine import IMAGE_EXTS, Face, FaceEngine
+from .engine import IMAGE_EXTS, Face, FaceEngine, pil_to_bgr
 from .store import FaceStore
 
 
@@ -99,6 +101,45 @@ class FaceTagger:
 
     def identify(self, image_path: str) -> dict:
         img, faces = self.engine.analyze(image_path)
+        return self._report(img, faces, {"image": image_path})
+
+    def identify_clipboard(self) -> dict:
+        from PIL import Image, ImageGrab
+        try:
+            data = ImageGrab.grabclipboard()
+        except Exception as e:  # noqa: BLE001 - e.g. no clipboard access on this system
+            raise RuntimeError(f"Couldn't read the clipboard: {e}") from e
+        if isinstance(data, Image.Image):
+            img, faces = self.engine.analyze_array(pil_to_bgr(data))
+            return self._report(img, faces, {"source": "clipboard image"})
+        if isinstance(data, list):  # a file copied in Explorer
+            for f in data:
+                if Path(f).suffix.lower() in IMAGE_EXTS:
+                    out = self.identify(str(f))
+                    out["source"] = "clipboard file"
+                    return out
+        raise ValueError("There's no image on the clipboard. Copy the photo first (right-click > Copy, "
+                         "or Ctrl+C), then ask again. Or use identify_latest for a photo you just saved.")
+
+    def identify_latest(self, folder: str | None = None) -> dict:
+        folders = [Path(folder).expanduser()] if folder else config.latest_folders()
+        newest = None
+        for d in folders:
+            if not d.is_dir():
+                continue
+            for p in d.iterdir():
+                if p.is_file() and p.suffix.lower() in IMAGE_EXTS:
+                    m = p.stat().st_mtime
+                    if newest is None or m > newest[0]:
+                        newest = (m, p)
+        if newest is None:
+            raise FileNotFoundError("No images found in: " + ", ".join(str(d) for d in folders))
+        out = self.identify(str(newest[1]))
+        out["source"] = "newest saved image"
+        out["saved_minutes_ago"] = round((time.time() - newest[0]) / 60, 1)
+        return out
+
+    def _report(self, img, faces: list[Face], meta: dict) -> dict:
         results = []
         for i, f in enumerate(faces):
             entry = {"face_index": i, "box": list(f.box)}
@@ -108,7 +149,7 @@ class FaceTagger:
                 entry.update(self._match(f.embedding))
             results.append(entry)
         h, w = img.shape[:2]
-        return {"image": image_path, "image_size": [w, h], "faces_found": len(faces), "faces": results}
+        return {**meta, "image_size": [w, h], "faces_found": len(faces), "faces": results}
 
     def scan_folder(self, folder: str, person: str | None = None, recursive: bool = False,
                     max_files: int | None = None) -> dict:

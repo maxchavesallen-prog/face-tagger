@@ -15,8 +15,11 @@ from .core import FaceTagger
 INSTRUCTIONS = """\
 Local face tagger for the user's own photos. It only recognises people the user has enrolled by
 name, and everything stays on this computer.
-- Tools take file paths on this computer. An image pasted into the chat cannot be passed to these
-  tools: ask the user for the file's path instead.
+- When the user pastes or attaches a photo in the chat and asks who is in it, call
+  identify_clipboard straight away: the pasted image is normally still on their clipboard.
+  If the clipboard is empty, call identify_latest (newest image in Downloads, Screenshots or Desktop).
+  Only ask for a file path if both fail. Check that faces_found and the layout match the photo you
+  can see; if they don't, say the tool read a different image.
 - Only enroll people the user names themselves. Never try to work out who an "unknown" face is
   by other means such as web search.
 - Report "not_sure" and "unknown" results honestly. Never upgrade a best_guess to a confident name.
@@ -68,6 +71,31 @@ def identify_faces(image_path: str) -> dict:
     it as fact), "unknown" (not anyone enrolled) or "too_small". Faces are numbered left to right.
     """
     return tagger().identify(image_path)
+
+
+@mcp.tool()
+@friendly_errors
+def identify_clipboard() -> dict:
+    """Identify enrolled people in the image currently on the user's clipboard.
+
+    Use this first whenever the user pastes or attaches a photo in the chat and asks who is in it.
+    A pasted image is still on the clipboard, so no file path is needed. Also works for an image
+    file copied in File Explorer. Results have the same statuses as identify_faces.
+    """
+    return tagger().identify_clipboard()
+
+
+@mcp.tool()
+@friendly_errors
+def identify_latest(folder: str | None = None) -> dict:
+    """Identify enrolled people in the newest image the user saved.
+
+    Looks in Downloads, Pictures\\Screenshots, OneDrive screenshots and Desktop (plus folders in the
+    FACETAGGER_WATCH setting), or only in folder if given. Use it when the user says they just saved,
+    downloaded or screenshotted a photo, or when identify_clipboard finds no image.
+    The result includes the file path and how many minutes ago it was saved, so you can confirm it's the right one.
+    """
+    return tagger().identify_latest(folder)
 
 
 @mcp.tool()

@@ -30,3 +30,13 @@ MIN_MARGIN = float(os.environ.get("FACETAGGER_MARGIN", 0.08))
 DET_SCORE_MIN = float(os.environ.get("FACETAGGER_DET_SCORE", 0.5))
 MIN_FACE_PX = int(os.environ.get("FACETAGGER_MIN_FACE", 40))   # smaller faces are too blurry to trust
 MAX_SCAN_FILES = int(os.environ.get("FACETAGGER_MAX_SCAN", 500))
+
+
+def latest_folders() -> list[Path]:
+    """Folders identify_latest looks in. FACETAGGER_WATCH adds more, separated by ';'."""
+    home = Path.home()
+    folders = [home / "Downloads", home / "Pictures" / "Screenshots",
+               home / "OneDrive" / "Pictures" / "Screenshots", home / "Desktop"]
+    extra = os.environ.get("FACETAGGER_WATCH", "")
+    folders += [Path(p).expanduser() for p in extra.split(";") if p.strip()]
+    return folders
