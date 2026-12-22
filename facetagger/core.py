@@ -51,6 +51,9 @@ class FaceTagger:
         out = {"similarity": round(top, 3), "best_guess": names[top_pid]}
         if top >= config.MATCH_THRESHOLD and top - runner >= config.MIN_MARGIN:
             out.update(name=names[top_pid], status="match")
+            handle = self.store.instagram(names[top_pid])
+            if handle:
+                out["instagram"] = handle
         elif top >= config.MAYBE_THRESHOLD:
             out.update(name=None, status="not_sure")
             if len(ranked) > 1 and top - runner < config.MIN_MARGIN:

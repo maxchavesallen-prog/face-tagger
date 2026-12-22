@@ -38,7 +38,12 @@ class FaceStore:
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA secure_delete = ON")  # deleted faces are overwritten on disk
         self.db.executescript(SCHEMA)
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(people)")}
+        if "instagram" not in cols:  # added in v0.3
+            self.db.execute("ALTER TABLE people ADD COLUMN instagram TEXT")
+            self.db.commit()
         self._cache: tuple[np.ndarray, np.ndarray, dict[int, str]] | None = None
+        self._seen_version = None
 
     def _invalidate(self):
         self._cache = None
@@ -69,6 +74,12 @@ class FaceStore:
         return np.array([np.frombuffer(r[0], dtype=np.float32) for r in rows]).reshape(-1, 512)
 
     def all_vectors(self) -> tuple[np.ndarray, np.ndarray, dict[int, str]]:
+        # The phone app and Claude's tagger are separate programs sharing this database:
+        # data_version changes when the other one saves, so reload instead of using stale faces.
+        version = self.db.execute("PRAGMA data_version").fetchone()[0]
+        if version != self._seen_version:
+            self._seen_version = version
+            self._cache = None
         if self._cache is None:
             rows = self.db.execute("SELECT person_id, vec FROM embeddings").fetchall()
             names = dict(self.db.execute("SELECT id, name FROM people").fetchall())
@@ -79,10 +90,25 @@ class FaceStore:
 
     def list_people(self) -> list[dict]:
         rows = self.db.execute(
-            "SELECT p.name, COUNT(e.id), p.created_at FROM people p "
+            "SELECT p.name, COUNT(e.id), p.created_at, p.instagram FROM people p "
             "LEFT JOIN embeddings e ON e.person_id = p.id GROUP BY p.id ORDER BY p.name").fetchall()
-        return [{"name": n, "reference_faces": c,
-                 "enrolled": time.strftime("%Y-%m-%d", time.localtime(t))} for n, c, t in rows]
+        out = []
+        for n, c, t, ig in rows:
+            d = {"name": n, "reference_faces": c,
+                 "enrolled": time.strftime("%Y-%m-%d", time.localtime(t))}
+            if ig:
+                d["instagram"] = ig
+            out.append(d)
+        return out
+
+    def instagram(self, name: str) -> str | None:
+        row = self.db.execute("SELECT instagram FROM people WHERE name = ?", (name.strip(),)).fetchone()
+        return row[0] if row and row[0] else None
+
+    def set_instagram(self, name: str, handle: str | None) -> bool:
+        cur = self.db.execute("UPDATE people SET instagram = ? WHERE name = ?", (handle or None, name.strip()))
+        self.db.commit()
+        return cur.rowcount > 0
 
     def delete_person(self, name: str) -> int:
         pid = self.person_id(name)

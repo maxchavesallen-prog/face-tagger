@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import functools
 import os
+import re
 
 try:  # mcp >= 2
     from mcp.server.mcpserver import MCPServer as _Server
@@ -195,6 +196,27 @@ def list_people() -> list[dict]:
     return tagger().store.list_people()
 
 
+_HANDLE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
+
+
+@mcp.tool()
+@friendly_errors
+def link_instagram(name: str, handle: str) -> dict:
+    """Save (or clear, with handle "") the Instagram account of someone already enrolled.
+
+    Only link an account the user has confirmed is this person, found in the user's own
+    Following list. Never search Instagram or the web for someone's account, and never link
+    anyone who isn't enrolled. After this, confident matches for the person include "instagram".
+    """
+    h = handle.strip()
+    h = re.sub(r"^(https?://)?(www\.)?instagram\.com/", "", h).strip("/@ ")
+    if h and not _HANDLE.match(h):
+        raise ValueError(f"{handle!r} doesn't look like an Instagram handle.")
+    if not tagger().store.set_instagram(name, h):
+        return {"linked": False, "note": f"Nobody called {name} is enrolled."}
+    return {"linked": bool(h), "name": name, "instagram": h or None}
+
+
 @mcp.tool()
 @friendly_errors
 def delete_person(name: str) -> dict:
@@ -282,7 +304,35 @@ def forget_library_scan() -> dict:
     return library().forget()
 
 
+def start_phone_app() -> None:
+    """Start the phone app in the background if it isn't running (Windows only). It keeps running
+    after Claude closes, and from then on also starts with Windows."""
+    if os.name != "nt":
+        return
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    launcher = root / "run_app.pyw"
+    pyw = Path(sys.executable).with_name("pythonw.exe")
+    if not launcher.is_file() or not pyw.is_file():
+        return
+    flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    for extra in (0x01000000, 0):    # CREATE_BREAKAWAY_FROM_JOB, so closing Claude doesn't stop it
+        try:
+            subprocess.Popen([str(pyw), str(launcher)], cwd=str(root), creationflags=flags | extra,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             close_fds=True)
+            return
+        except OSError:
+            continue
+
+
 def main() -> None:
+    try:
+        start_phone_app()  # the launcher exits by itself if the app is already running
+    except Exception:  # noqa: BLE001 - never let this stop Claude's tools from loading
+        pass
     mcp.run()
 
 
