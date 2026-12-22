@@ -6,3 +6,5 @@ __pycache__/
 *.zip
 *.bak
 *.mcpb
+app-settings.json
+app-status.json

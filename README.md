@@ -134,6 +134,27 @@ Tips for good results:
 - Use clear photos where the face is at least about 100 pixels wide. Tiny faces in the back of a group shot are skipped.
 - If someone keeps coming back `not_sure`, enroll 2 or 3 more photos of them from the kind of photo where it fails.
 
+## Phone app (optional, iPhone over Tailscale)
+
+A small web app on the PC that your iPhone opens from its home screen: take or pick a photo, see who's in it,
+name new faces, and fix people's saved faces. It needs no App Store install and is never on the public internet.
+
+- `facetagger/webapp.py` (Starlette + uvicorn, already installed with `mcp`) serves `facetagger/web/` on
+  `127.0.0.1:8765` only.
+- `run_app.pyw` keeps it running with no window: one copy at a time, restarts it after a crash or an update,
+  adds itself to the Windows Startup folder, and runs `tailscale serve` so the app is at
+  `https://<your-pc>.<your-tailnet>.ts.net/` for your own devices only. The Claude extension starts it when Claude opens.
+- Install [Tailscale](https://tailscale.com) on the PC and the iPhone and sign in to both with the same account.
+  The app's address is written to `app-status.json` in the install folder. Open it in Safari, then Share > Add to Home Screen.
+- The first device to open it sets a 6-digit passcode (stored hashed in `app-settings.json`; delete that file to reset it).
+  Five wrong tries lock it for 10 minutes.
+- Photos sent from the phone are read in memory and never saved. Naming a face saves its fingerprint and a small face thumbnail.
+- Optional Instagram card: if a matched person has a linked handle, `facetagger/igcard.py` opens their public profile
+  in a separate, headless Chrome profile you sign in to once from the app ("Connect on my PC"). Playwright is installed
+  the first time. It's rate-limited and only ever opens handles you linked to people you enrolled. Instagram may
+  flag automated browsing, so use it sparingly.
+- Log: `%LOCALAPPDATA%\FaceTagger\app.log`.
+
 ## Where your data lives
 
 - Database: `%LOCALAPPDATA%\FaceTagger\faces.db` (SQLite). It holds names and 512-number face fingerprints,
